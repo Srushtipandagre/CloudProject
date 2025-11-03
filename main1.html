@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Login + Fake/Real News Analyzer</title>
+  <style>
+    :root{
+      --bg:#f3f6fb;
+      --card:#ffffff;
+      --accent:#4f46e5;
+      --muted:#64748b;
+      --danger:#ef4444;
+      --good:#10b981;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background:linear-gradient(180deg, var(--bg), #e9eff8);
+      min-height:100vh;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+      color:#0f172a;
+    }
+    .container{
+      width:100%;
+      max-width:1100px;
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:24px;
+      align-items:start;
+    }
+    .brand{
+      padding:32px;
+      border-radius:14px;
+      background:linear-gradient(135deg, rgba(79,70,229,0.08), rgba(99,102,241,0.04));
+      box-shadow: 0 8px 30px rgba(15,23,42,0.06);
+    }
+    .brand h1{margin:0 0 8px 0;font-size:28px}
+    .brand p{margin:0;color:var(--muted)}
+
+    .card{
+      background:var(--card);
+      padding:28px;
+      border-radius:14px;
+      box-shadow: 0 10px 30px rgba(2,6,23,0.08);
+    }
+    form{display:flex;flex-direction:column;gap:14px}
+    label{font-size:13px;color:var(--muted)}
+    input[type="email"], input[type="password"], textarea{
+      width:100%;
+      padding:12px 14px;
+      border-radius:8px;
+      border:1px solid #e6eef8;
+      background:#fbfdff;
+      font-size:15px;
+      outline:none;
+      transition:box-shadow .15s, border-color .15s;
+    }
+    textarea{min-height:180px;resize:vertical}
+    input:focus, textarea:focus{border-color:var(--accent);box-shadow:0 6px 18px rgba(79,70,229,0.12)}
+    .row{display:flex;gap:12px;align-items:center;justify-content:space-between}
+    .remember{display:flex;gap:8px;align-items:center}
+    .btn{
+      display:inline-block;
+      padding:12px 16px;
+      border-radius:10px;
+      border:0;
+      background:var(--accent);
+      color:white;
+      font-weight:600;
+      cursor:pointer;
+      font-size:15px;
+    }
+    .btn.secondary{background:transparent;color:var(--accent);border:1px solid rgba(79,70,229,0.12)}
+    .small{font-size:13px;color:var(--muted)}
+    .error{color:var(--danger);font-size:13px}
+
+    .password-field{position:relative}
+    .toggle-pass{
+      position:absolute;right:10px;top:50%;transform:translateY(-50%);
+      background:transparent;border:0;cursor:pointer;font-size:13px;color:var(--muted)
+    }
+
+    .dashboard{display:none;grid-column:1 / -1}
+    .result-card{display:flex;gap:18px;align-items:stretch;margin-top:18px}
+    .score{flex:0 0 220px;padding:18px;border-radius:12px;background:#fbfdff;border:1px solid #eef3ff}
+    .score h3{margin:0 0 8px 0}
+    .meter{height:18px;background:#f1f5f9;border-radius:999px;overflow:hidden}
+    .meter-bar{height:100%;width:0%;transition:width .6s}
+    .explain{flex:1;padding:16px;border-radius:12px;background:#fff}
+    .tag{display:inline-block;padding:6px 8px;border-radius:999px;background:#f1f5f9;margin:4px;font-size:13px}
+
+    .hidden{display:none}
+
+    @media (max-width:900px){
+      .container{grid-template-columns:1fr}
+      .dashboard{grid-column:1}
+    }
+  </style>
+</head>
+<body>
+  <div class="container" role="main">
+    <aside class="brand" aria-hidden="false">
+      <h1>Welcome Back 👋</h1>
+      <p>Sign in to continue to your account.</p>
+      <hr style="margin:18px 0;border:none;border-top:1px solid rgba(2,6,23,0.04)">
+      <p class="small">Tip: Use <strong>demo@demo.com</strong> and password <strong>password</strong> for a quick demo.</p>
+    </aside>
+
+    <section class="card" id="loginCard">
+      <h2 style="margin:0 0 6px 0">Log in</h2>
+      <p class="small" style="margin:0 0 18px 0">Enter your credentials to access the Fake/Real News Analyzer.</p>
+
+      <form id="loginForm" novalidate>
+        <div>
+          <label for="email">Email</label>
+          <input id="email" type="email" name="email" placeholder="you@example.com" required aria-required="true">
+          <div id="emailError" class="error" aria-live="polite" style="display:none"></div>
+        </div>
+
+        <div class="password-field">
+          <label for="password">Password</label>
+          <input id="password" type="password" name="password" placeholder="Enter your password" required aria-required="true">
+          <button type="button" class="toggle-pass" id="togglePass" aria-label="Show password">Show</button>
+          <div id="passError" class="error" aria-live="polite" style="display:none"></div>
+        </div>
+
+        <div class="row">
+          <label class="remember"><input id="remember" type="checkbox"> Remember me</label>
+          <a href="#" class="small">Forgot password?</a>
+        </div>
+
+        <div style="display:flex;gap:12px;align-items:center">
+          <button type="submit" class="btn">Sign in</button>
+          <button type="button" class="btn secondary" id="demoBtn">Use demo</button>
+        </div>
+
+        <p class="small" style="margin:10px 0 0 0">Don't have an account? <a href="#">Create one</a></p>
+      </form>
+
+      <div id="message" role="status" aria-live="polite" style="margin-top:14px"></div>
+
+    </section>
+
+    <section class="card dashboard" id="dashboard">
+      <h2 style="margin:0 0 6px 0">News Verifier</h2>
+      <p class="small" style="margin:0 0 12px 0">Paste a news article or URL and click <strong>Analyze</strong>. This demo uses simple heuristics to estimate how likely the content is real vs fake. For production, integrate trusted fact-check APIs.</p>
+
+      <label for="newsInput">News text or URL</label>
+      <textarea id="newsInput" placeholder="Paste news text or a URL here..."></textarea>
+
+      <div style="display:flex;gap:10px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn" id="analyzeBtn">Analyze</button>
+        <button class="btn secondary" id="clearBtn">Clear</button>
+        <button class="btn secondary" id="explainBtn">Explain signals</button>
+      </div>
+
+      <div class="result-card hidden" id="results">
+        <div class="score">
+          <h3>Scores</h3>
+          <div style="margin:8px 0"><strong>Real</strong></div>
+          <div class="meter"><div id="realBar" class="meter-bar" style="background:var(--good)"></div></div>
+          <div id="realPct" style="margin-top:6px;font-weight:600">0%</div>
+
+          <div style="margin:14px 0 8px 0"><strong>Fake</strong></div>
+          <div class="meter"><div id="fakeBar" class="meter-bar" style="background:var(--danger)"></div></div>
+          <div id="fakePct" style="margin-top:6px;font-weight:600">0%</div>
+
+          <div style="margin-top:12px"><small class="small">Overall confidence: <span id="conf">0%</span></small></div>
+        </div>
+
+        <div class="explain" id="explanation">
+          <h4 style="margin-top:0">Signal breakdown</h4>
+          <div id="signals"></div>
+        </div>
+      </div>
+
+      <!-- AI Respond Section -->
+      <div id="aiRespond" class="card hidden" style="margin-top:18px; background:#f9fafb;">
+        <h3 style="margin-top:0; color:#4f46e5;">AI Respond</h3>
+        <p id="verdict"><strong>Verdict:</strong> </p>
+        <p id="confidence"><strong>Confidence:</strong> </p>
+        <p id="explanationText"><strong>Explanation:</strong> </p>
+        <p id="bias"><strong>Bias:</strong> </p>
+      </div>
+
+      <div id="footnote" class="small" style="margin-top:12px;color:var(--muted)">
+        Note: This is a demo classifier based on text signals (sensational words, source reputation, style). It does NOT replace professional fact-checking. To improve accuracy, connect to external fact-check APIs and use machine learning models on a server.
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const form = document.getElementById('loginForm');
+    const email = document.getElementById('email');
+    const password = document.getElementById('password');
+    const emailError = document.getElementById('emailError');
+    const passError = document.getElementById('passError');
+    const message = document.getElementById('message');
+    const toggle = document.getElementById('togglePass');
+    const demoBtn = document.getElementById('demoBtn');
+    const dashboard = document.getElementById('dashboard');
+    const loginCard = document.getElementById('loginCard');
+
+    function validateEmail(value){
+      return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
+    }
+
+    toggle.addEventListener('click', ()=>{
+      if(password.type === 'password'){
+        password.type = 'text';
+        toggle.textContent = 'Hide';
+      } else {
+        password.type = 'password';
+        toggle.textContent = 'Show';
+      }
+    });
+
+    demoBtn.addEventListener('click', ()=>{
+      email.value = 'demo@demo.com';
+      password.value = 'password';
+      message.textContent = 'Demo credentials filled.';
+      message.style.color = 'green';
+    });
+
+    form.addEventListener('submit', (e)=>{
+      e.preventDefault();
+      emailError.style.display = 'none';
+      passError.style.display = 'none';
+      message.textContent = '';
+
+      let ok = true;
+      if(!validateEmail(email.value.trim())){
+        emailError.style.display = 'block';
+        emailError.textContent = 'Please enter a valid email.';
+        ok = false;
+      }
+      if(password.value.trim().length < 6){
+        passError.style.display = 'block';
+        passError.textContent = 'Password must be at least 6 characters.';
+        ok = false;
+      }
+
+      if(!ok) return;
+
+      if(email.value.trim().toLowerCase() === 'demo@demo.com' && password.value === 'password'){
+        message.style.color = 'green';
+        message.textContent = 'Login successful! Loading analyzer...';
+        setTimeout(()=>{
+          loginCard.style.display = 'none';
+          dashboard.style.display = 'block';
+        }, 600);
+      } else {
+        message.style.color = 'var(--danger)';
+        message.textContent = 'Invalid credentials. Try demo@demo.com / password.';
+      }
+    });
+
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const explainBtn = document.getElementById('explainBtn');
+    const newsInput = document.getElementById('newsInput');
+    const results = document.getElementById('results');
+    const realBar = document.getElementById('realBar');
+    const fakeBar = document.getElementById('fakeBar');
+    const realPct = document.getElementById('realPct');
+    const fakePct = document.getElementById('fakePct');
+    const conf = document.getElementById('conf');
+    const signalsDiv = document.getElementById('signals');
+
+    const reputableDomains = ['reuters.com','bbc.co.uk','bbc.com','nytimes.com','thehindu.com','apnews.com','guardian.co.uk','theguardian.com'];
+    const sensationalWords = ['shocking','miracle','won’t believe','unbelievable','secret','exposed','breaking','exclusive','shocker','alert','urgent'];
+
+    function extractDomain(text){
+      try{
+        const urlMatch = text.match(/https?:\/\/[^\"\s]+/i);
+        if(urlMatch){
+          const u = new URL(urlMatch[0]);
+          return u.hostname.replace('www.','');
+        }
+      }catch(e){}
+      return null;
+    }
+
+    function analyzeText(text){
+      const t = text.trim();
+      if(!t) return null;
+
+      let signals = [];
+      let realScore = 0.5; 
+      if(t.length < 80){signals.push({k:'Short text',v:true}); realScore -= 0.08}
+      else if(t.length > 400){signals.push({k:'Long article',v:true}); realScore += 0.06}
+
+      const lower = t.toLowerCase();
+      let sensCount = 0;
+      sensationalWords.forEach(w=>{ if(lower.includes(w)) sensCount++; });
+      if(sensCount>0){signals.push({k:'Sensational words',v:sensCount}); realScore -= 0.06 * sensCount}
+
+      const excl = (t.match(/!/g)||[]).length;
+      if(excl>0){signals.push({k:'Exclamation marks',v:excl}); realScore -= 0.02*excl}
+
+      const words = t.split(/\s+/).filter(Boolean);
+      const allCaps = words.filter(w=>w.length>1 && w === w.toUpperCase() && /[A-Z]/.test(w)).length;
+      const capRatio = words.length? allCaps/words.length : 0;
+      if(capRatio > 0.08){signals.push({k:'All-caps words ratio',v:Math.round(capRatio*100)+'%'}); realScore -= 0.12}
+
+      const claimPhrases = ['according to','sources say','reportedly','claims that','it is claimed','exclusive report'];
+      let claimCount=0; claimPhrases.forEach(p=>{ if(lower.includes(p)) claimCount++ });
+      if(claimCount>0){signals.push({k:'Sourced/claim phrases',v:claimCount}); realScore -= 0.03*claimCount}
+
+      const domain = extractDomain(t);
+      if(domain){
+        signals.push({k:'Detected domain',v:domain});
+        const matched = reputableDomains.find(d=>domain.includes(d));
+        if(matched){realScore += 0.18; signals.push({k:'Known reputable domain',v:matched})}
+        else {realScore -= 0.06; signals.push({k:'Unknown/other domain',v:true})}
+      }
+
+      const numbers = (t.match(/\d{2,}/g)||[]).length;
+      if(numbers>0){signals.push({k:'Numerical claims',v:numbers}); realScore += Math.min(0.05, 0.01*numbers)}
+
+      if(realScore < 0) realScore = 0; if(realScore>1) realScore = 1;
+
+      let realPctVal = Math.round(realScore*100);
+      let fakePctVal = 100 - realPctVal;
+
+      const signalCount = signals.length;
+      let confidence = Math.min(95, 30 + signalCount*12);
+
+      return {realPctVal,fakePctVal,confidence,signals};
+    }
+
+    analyzeBtn.addEventListener('click', ()=>{
+      const text = newsInput.value;
+      const res = analyzeText(text);
+      if(!res){ alert('Please paste some news text or URL to analyze.'); return; }
+
+      results.classList.remove('hidden');
+      realBar.style.width = res.realPctVal + '%';
+      fakeBar.style.width = res.fakePctVal + '%';
+      realPct.textContent = res.realPctVal + '%';
+      fakePct.textContent = res.fakePctVal + '%';
+      conf.textContent = res.confidence + '%';
+
+      signalsDiv.innerHTML = '';
+      res.signals.forEach(s=>{
+        const el = document.createElement('div');
+        el.className = 'tag';
+        el.textContent = s.k + (s.v === true ? '' : ' — ' + s.v);
+        signalsDiv.appendChild(el);
+      });
+
+      // --- AI Respond Section ---
+      const aiRespond = document.getElementById('aiRespond');
+      const verdictText = document.getElementById('verdict');
+      const confidenceText = document.getElementById('confidence');
+      const explanationText = document.getElementById('explanationText');
+      const biasText = document.getElementById('bias');
+
+      aiRespond.classList.remove('hidden');
+
+      let verdict = res.realPctVal > 60 ? "Real" : "Fake";
+      let bias = res.realPctVal > 60 ? "Positive, Celebratory, Nostalgic" : "Sensational, Negative, Misleading";
+
+      verdictText.innerHTML = `<strong>Verdict:</strong> ${verdict}`;
+      confidenceText.innerHTML = `<strong>Confidence:</strong> ${res.confidence}%`;
+
+      let explanation = "";
+      if (verdict === "Real") {
+        explanation = "The article appears genuine based on neutral tone, lack of sensational words, and possible reference to reputable sources. The text aligns with typical reporting patterns and does not fabricate false claims.";
+      } else {
+        explanation = "The text includes sensational expressions or unclear sourcing, indicating potential exaggeration or misinformation. It may require cross-verification with trusted news outlets.";
+      }
+
+      explanationText.innerHTML = `<strong>Explanation:</strong> ${explanation}`;
+      biasText.innerHTML = `<strong>Bias:</strong> ${bias}`;
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      newsInput.value = '';
+      results.classList.add('hidden');
+      document.getElementById('aiRespond').classList.add('hidden');
+    });
+
+    explainBtn.addEventListener('click', ()=>{
+      alert("Explanation:\n\nReal/Fake scores are computed using simple heuristics: text length, sensational words, punctuation, all-caps ratio, domain reputation, and sourcing patterns. It is not a machine learning model but a logic-based demo for educational use.");
+    });
+  </script>
+</body>
+</html>
